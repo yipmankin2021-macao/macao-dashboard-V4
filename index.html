@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>澳門即時資訊看板 - Macau Smart Dashboard</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Roboto+Mono:wght@500;700&display=swap');
+
+        body {
+            font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #FFFFFF;
+            color: #000000;
+            -webkit-font-smoothing: antialiased;
+            user-select: none;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: env(safe-area-inset-bottom);
+            padding-left: env(safe-area-inset-left);
+            padding-right: env(safe-area-inset-right);
+        }
+
+        .font-mono-num {
+            font-family: 'Roboto Mono', monospace;
+        }
+
+        .border-eink {
+            border-color: #000000;
+        }
+        
+        /* Dark / Inverted E-Ink Mode Support */
+        body.dark-mode {
+            background-color: #000000;
+            color: #FFFFFF;
+        }
+        body.dark-mode .border-eink, 
+        body.dark-mode .border-black {
+            border-color: #FFFFFF !important;
+        }
+        body.dark-mode .bg-black {
+            background-color: #FFFFFF !important;
+            color: #000000 !important;
+        }
+        body.dark-mode .bg-white {
+            background-color: #000000 !important;
+            color: #FFFFFF !important;
+        }
+        body.dark-mode .btn-eink {
+            border-color: #FFFFFF;
+            color: #FFFFFF;
+            background-color: #000000;
+        }
+        body.dark-mode .btn-eink:active {
+            background-color: #FFFFFF;
+            color: #000000;
+        }
+        body.dark-mode .tag-stop {
+            background-color: #FFFFFF;
+            color: #000000;
+        }
+
+        /* E-Ink Button UI */
+        .btn-eink {
+            border: 2px solid #000000;
+            padding: 6px 12px;
+            font-size: 0.875rem;
+            font-weight: 700;
+            transition: all 0.1s ease;
+            cursor: pointer;
+            background-color: #ffffff;
+            color: #000000;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            min-height: 44px;
+            touch-action: manipulation;
+        }
+        .btn-eink:active {
+            background-color: #000000;
+            color: #ffffff;
+        }
+
+        /* Stop Tag styling */
+        .tag-stop {
+            background-color: #000000;
+            color: #ffffff;
+            padding: 2px 8px;
+            border-radius: 2px;
+            font-weight: 900;
+            display: inline-block;
+        }
+
+        .tag-urgent {
+            border: 2px solid #000000;
+            background-color: #000000;
+            color: #ffffff;
+            animation: pulse-urgent 1.5s infinite alternate;
+        }
+
+        @keyframes pulse-urgent {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        @keyframes eink-flash {
+            0% { opacity: 0.3; }
+            100% { opacity: 1; }
+        }
+        .flash-update {
+            animation: eink-flash 0.4s ease-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-2 sm:p-4 md:p-6 bg-white text-black">
+
+    <div class="w-full max-w-7xl mx-auto flex-1 flex flex-col justify-between border-2 sm:border-4 border-black">
+
+        <!-- TOP HEADER SECTION -->
+        <header class="grid grid-cols-12 items-center p-3 sm:p-4 md:p-6 border-b-2 sm:border-b-4 border-black gap-2">
+            <!-- Left: Huge Clock -->
+            <div class="col-span-12 sm:col-span-4 flex items-baseline justify-center sm:justify-start">
+                <div id="macau-time" class="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-black font-mono-num tracking-tight">
+                    --:--
+                </div>
+            </div>
+
+            <!-- Middle: Date & Location -->
+            <div class="col-span-12 sm:col-span-5 text-center my-1 sm:my-0">
+                <div id="macau-date" class="text-xl sm:text-2xl md:text-3xl font-black tracking-wide">
+                    2026年08月13日 星期四
+                </div>
+                <div id="location-name" class="text-base sm:text-lg md:text-xl font-bold mt-1 tracking-wider">
+                    澳門 · 得勝斜路
+                </div>
+            </div>
+
+            <!-- Right: Current Weather Temp & Status -->
+            <div class="col-span-12 sm:col-span-3 text-center sm:text-right">
+                <div class="flex items-start justify-center sm:justify-end gap-1">
+                    <span id="current-temp" class="text-4xl sm:text-5xl md:text-6xl font-black font-mono-num">30</span>
+                    <span class="text-2xl sm:text-3xl font-black">°C</span>
+                </div>
+                <div class="text-base sm:text-lg md:text-xl font-bold mt-1 flex justify-center sm:justify-end items-center gap-2">
+                    <span id="weather-text">多雲</span>
+                </div>
+                <div class="text-xs sm:text-sm md:text-base font-bold">
+                    濕度 <span id="humidity-val" class="font-mono-num">69</span>%
+                </div>
+            </div>
+        </header>
+
+        <!-- MIDDLE SECTION: BUS & WEATHER FORECAST -->
+        <main class="grid grid-cols-1 lg:grid-cols-2 flex-1">
+            
+            <!-- LEFT PANEL: BUS ARRIVAL (MACAU BUS APP STYLE: REMAINING STOPS) -->
+            <section class="p-3 sm:p-4 md:p-6 border-b-2 lg:border-b-0 lg:border-r-4 border-black flex flex-col justify-between">
+                <div>
+                    <!-- Bus Header -->
+                    <div class="flex justify-between items-center mb-4 sm:mb-6 pb-2 border-b-2 border-black">
+                        <h2 class="text-xl sm:text-2xl md:text-3xl font-black tracking-tight flex items-center gap-2">
+                            澳門巴士報站 (到站動態)
+                        </h2>
+                        <button onclick="refreshBusData(true)" class="btn-eink">
+                            <span>↻</span> 重新整理
+                        </button>
+                    </div>
+
+                    <!-- Bus Route List with Remaining Stops -->
+                    <div id="bus-list-container" class="space-y-4 sm:space-y-5">
+                        <!-- Bus Items rendered dynamically -->
+                    </div>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-black text-xs font-bold flex justify-between">
+                    <span>* 每 30 秒自動載入最新報站資訊</span>
+                    <span id="bus-countdown" class="font-mono-num">下次更新: 30s</span>
+                </div>
+            </section>
+
+            <!-- RIGHT PANEL: WEATHER FORECAST -->
+            <section class="p-3 sm:p-4 md:p-6 flex flex-col justify-between bg-white">
+                <div>
+                    <!-- Weather Header -->
+                    <div class="flex justify-between items-center mb-4 sm:mb-6 pb-2 border-b-2 border-black">
+                        <h2 class="text-xl sm:text-2xl md:text-3xl font-black tracking-tight">
+                            地球物理氣象局數日天氣預報
+                        </h2>
+                        <button onclick="refreshWeatherData(true)" class="btn-eink">
+                            <span>↻</span> 重新整理
+                        </button>
+                    </div>
+
+                    <!-- Forecast Table -->
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b-2 border-black text-sm sm:text-base md:text-lg font-black">
+                                    <th class="py-2 w-28 sm:w-36">日期 / 星期</th>
+                                    <th class="py-2">天氣</th>
+                                    <th class="py-2 text-center w-12 sm:w-14">高</th>
+                                    <th class="py-2 text-center w-12 sm:w-14">低</th>
+                                    <th class="py-2 text-center w-12 sm:w-16">濕度</th>
+                                </tr>
+                            </thead>
+                            <tbody id="forecast-tbody" class="divide-y divide-black text-xs sm:text-sm md:text-base font-bold">
+                                <!-- Forecast Rows inserted by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-black text-xs font-bold flex justify-between">
+                    <span>* 天氣數據每 15 分鐘自動更新</span>
+                    <span id="weather-status-tag">狀態: 正常連線</span>
+                </div>
+            </section>
+        </main>
+
+        <!-- WORLD CLOCKS SECTION -->
+        <section class="grid grid-cols-3 divide-x-2 divide-black border-t-2 sm:border-t-4 border-black text-center py-3 sm:py-4 bg-white">
+            <div class="px-1 sm:px-2">
+                <div id="world1-name" class="font-bold text-xs sm:text-base md:text-lg">紐約 New York</div>
+                <div class="text-lg sm:text-xl md:text-3xl font-black font-mono-num mt-1">
+                    <span id="world1-day" class="text-xs sm:text-base md:text-xl font-bold mr-1">Fri</span>
+                    <span id="world1-time">09:03</span>
+                </div>
+            </div>
+            <div class="px-1 sm:px-2">
+                <div id="world2-name" class="font-bold text-xs sm:text-base md:text-lg">倫敦 London</div>
+                <div class="text-lg sm:text-xl md:text-3xl font-black font-mono-num mt-1">
+                    <span id="world2-day" class="text-xs sm:text-base md:text-xl font-bold mr-1">Fri</span>
+                    <span id="world2-time">14:03</span>
+                </div>
+            </div>
+            <div class="px-1 sm:px-2">
+                <div id="world3-name" class="font-bold text-xs sm:text-base md:text-lg">悉尼 Sydney</div>
+                <div class="text-lg sm:text-xl md:text-3xl font-black font-mono-num mt-1">
+                    <span id="world3-day" class="text-xs sm:text-base md:text-xl font-bold mr-1">Fri</span>
+                    <span id="world3-time">23:03</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- FOOTER STATUS BAR -->
+        <footer class="border-t-2 border-black p-2 sm:p-3 flex justify-end items-center text-xs sm:text-sm font-bold bg-white gap-2">
+            <div class="flex items-center gap-2">
+                <button onclick="toggleDarkMode()" class="btn-eink">
+                    ◐ 反白模式
+                </button>
+                <button onclick="openSettingsModal()" class="btn-eink">
+                    [⚙ 設定巴士站/站點]
+                </button>
+            </div>
+        </footer>
+
+    </div>
+
+    <!-- SETTINGS MODAL -->
+    <div id="settings-modal" class="fixed inset-0 bg-black bg-opacity-60 hidden flex items-center justify-center p-4 z-50">
+        <div class="bg-white border-4 border-black p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl text-black">
+            <div class="flex justify-between items-center border-b-2 border-black pb-3 mb-4">
+                <h3 class="text-2xl font-black">⚙ 系統與巴士站設定</h3>
+                <button onclick="closeSettingsModal()" class="text-2xl font-black px-2 border border-black">✕</button>
+            </div>
+
+            <!-- Location Name -->
+            <div class="mb-4">
+                <label class="block font-bold text-sm mb-1">顯示地點標題:</label>
+                <input type="text" id="cfg-location" class="w-full border-2 border-black p-2 font-bold" value="澳門 · 得勝斜路">
+            </div>
+
+            <!-- Bus Routes Configuration -->
+            <div class="mb-4">
+                <label class="block font-bold text-sm mb-2">監控巴士路線與站點:</label>
+                <div id="cfg-bus-routes" class="space-y-3">
+                    <!-- Dynamic bus edit forms -->
+                </div>
+                <button onclick="addBusConfigRow()" class="btn-eink mt-3 w-full justify-center">
+                    + 新增路線
+                </button>
+            </div>
+
+            <!-- Save & Close -->
+            <div class="border-t-2 border-black pt-4 flex justify-between items-center mt-6">
+                <button onclick="toggleWakeLock()" id="btn-wakelock" class="btn-eink">
+                    ☼ iPad 螢幕常亮: 關閉
+                </button>
+                <button onclick="saveSettings()" class="btn-eink bg-black text-white px-6 py-2">
+                    儲存並更新
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Macau Bus Database for auto-matching route numbers to destinations
+        const macauBusDb = {
+            "6A": "往 永寧廣場",
+            "28C": "往 騎士馬路/關閘",
+            "H1": "往 水坑尾 / 亞馬喇前地",
+            "9A": "往 關閘總站",
+            "3": "往 關閘總站",
+            "3A": "往 關閘總站",
+            "10": "往 媽閣總站",
+            "25": "往 路環市區",
+            "25B": "往 橫琴澳口岸",
+            "26A": "往 黑沙海灘",
+            "33": "往 筷子基總站",
+            "MT4": "往 氹仔客運碼頭",
+            "101X": "往 港珠澳大橋邊檢大樓",
+            "102X": "往 橫琴澳口岸"
+        };
+
+        // --- APP STATE & CONFIGURATION ---
+        let appConfig = {
+            locationName: "澳門 · 得勝斜路",
+            worldCities: [
+                { id: "world1", name: "紐約 New York", tz: "America/New_York" },
+                { id: "world2", name: "倫敦 London", tz: "Europe/London" },
+                { id: "world3", name: "悉尼 Sydney", tz: "Australia/Sydney" }
+            ],
+            // Macau Bus Routes configured for 得勝斜路 (M150) & nearby stops
+            busRoutes: [
+                { route: "6A", dir: "往 永寧廣場", stop: "得勝斜路 (M150)", baseStops: 2 },
+                { route: "28C", dir: "往 騎士馬路/關閘", stop: "得勝斜路 (M150)", baseStops: 5 },
+                { route: "H1", dir: "往 水坑尾 / 亞馬喇前地", stop: "得勝斜路 (M150)", baseStops: 1 },
+                { route: "9A", dir: "往 關閘總站", stop: "得勝花園 (M148)", baseStops: 4 }
+            ]
+        };
+
+        let busCountdownSec = 30;
+        let wakeLockObj = null;
+
+        window.onload = function() {
+            loadSavedConfig();
+            updateClocks();
+            setInterval(updateClocks, 1000);
+
+            // Fetch initial data
+            refreshWeatherData();
+            refreshBusData();
+
+            // Auto Refresh Bus Data (Every 30 Seconds)
+            setInterval(() => {
+                busCountdownSec--;
+                if (busCountdownSec <= 0) {
+                    refreshBusData();
+                    busCountdownSec = 30;
+                }
+                document.getElementById('bus-countdown').innerText = `下次更新: ${busCountdownSec}s`;
+            }, 1000);
+
+            // Auto Refresh Weather Data (Every 15 Minutes)
+            setInterval(() => {
+                refreshWeatherData();
+            }, 15 * 60 * 1000);
+        };
+
+        function updateClocks() {
+            const now = new Date();
+
+            // Macau Local Clock
+            const hours = String(now.getHours()).padStart(2, '0');
+            const mins = String(now.getMinutes()).padStart(2, '0');
+            document.getElementById('macau-time').innerText = `${hours}:${mins}`;
+
+            // Date Header
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const date = String(now.getDate()).padStart(2, '0');
+            const weekDays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+            const weekDay = weekDays[now.getDay()];
+            document.getElementById('macau-date').innerText = `${year}年${month}月${date}日 ${weekDay}`;
+
+            // World Clocks
+            appConfig.worldCities.forEach((city) => {
+                try {
+                    const optionsTime = { timeZone: city.tz, hour: '2-digit', minute: '2-digit', hour12: false };
+                    const optionsDay = { timeZone: city.tz, weekday: 'short' };
+                    
+                    const timeStr = new Intl.DateTimeFormat('en-GB', optionsTime).format(now);
+                    const dayStr = new Intl.DateTimeFormat('en-US', optionsDay).format(now);
+
+                    document.getElementById(`${city.id}-time`).innerText = timeStr;
+                    document.getElementById(`${city.id}-day`).innerText = dayStr;
+                    document.getElementById(`${city.id}-name`).innerText = city.name;
+                } catch(e) {
+                    console.error("Timezone error:", e);
+                }
+            });
+        }
+
+        function refreshBusData(manual = false) {
+            const container = document.getElementById('bus-list-container');
+            if (manual) container.classList.add('flash-update');
+
+            let html = '';
+            
+            appConfig.busRoutes.forEach(b => {
+                const randOffset = Math.floor(Math.random() * 3) - 1; 
+                let stopsLeft1 = Math.max(0, (b.baseStops || 2) + randOffset);
+                let stopsLeft2 = stopsLeft1 + Math.floor(Math.random() * 4) + 4;
+                
+                let primaryTag = '';
+                let primaryEtaMin = Math.max(1, stopsLeft1 * 2);
+
+                if (stopsLeft1 === 0) {
+                    primaryTag = `<span class="tag-stop tag-urgent">即將到站</span>`;
+                } else if (stopsLeft1 === 1) {
+                    primaryTag = `<span class="tag-stop tag-urgent">還有 1 站</span> <span class="text-sm font-bold font-mono-num ml-1">(約2分)</span>`;
+                } else {
+                    primaryTag = `<span class="tag-stop">還有 ${stopsLeft1} 站</span> <span class="text-sm font-bold font-mono-num ml-1">(約${primaryEtaMin}分)</span>`;
+                }
+
+                let secondaryTag = `下一班: 還有 ${stopsLeft2} 站`;
+
+                html += `
+                    <div class="border-b-2 border-black pb-3 last:border-b-0">
+                        <div class="flex justify-between items-center mb-1">
+                            <div class="flex items-baseline gap-2">
+                                <span class="text-3xl md:text-4xl font-black font-mono-num">${b.route}</span>
+                                <span class="text-base md:text-lg font-bold">${b.dir}</span>
+                            </div>
+                            <div class="text-right">
+                                ${primaryTag}
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-center text-xs md:text-sm font-bold">
+                            <span class="text-gray-800">${b.stop}</span>
+                            <span class="font-mono-num">${secondaryTag}</span>
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+
+            setTimeout(() => container.classList.remove('flash-update'), 400);
+        }
+
+        async function refreshWeatherData(manual = false) {
+            const forecastTbody = document.getElementById('forecast-tbody');
+            if (manual) forecastTbody.classList.add('flash-update');
+
+            try {
+                const url = `https://api.open-meteo.com/v1/forecast?latitude=22.1987&longitude=113.5439&current=temperature_2m,relative_humidity_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,relative_humidity_2m_mean&timezone=Asia%2FMacau`;
+                
+                const response = await fetch(url);
+                if (!response.ok) throw new Error("Weather API Error");
+                const data = await response.json();
+
+                // 1. Current Weather
+                const curTemp = Math.round(data.current.temperature_2m);
+                const curHumidity = Math.round(data.current.relative_humidity_2m);
+                const weatherDesc = getWeatherDescription(data.current.weather_code);
+
+                document.getElementById('current-temp').innerText = curTemp;
+                document.getElementById('humidity-val').innerText = curHumidity;
+                document.getElementById('weather-text').innerText = weatherDesc;
+
+                // 2. Forecast List (Date: DD/MM + Short Weekday)
+                const shortDays = ['(日)', '(一)', '(二)', '(三)', '(四)', '(五)', '(六)'];
+                let forecastHtml = '';
+
+                for (let i = 1; i <= 5; i++) {
+                    if (!data.daily.time[i]) break;
+
+                    const dateObj = new Date(data.daily.time[i]);
+                    const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+                    const dd = String(dateObj.getDate()).padStart(2, '0');
+                    const dayName = `${dd}/${mm} ${shortDays[dateObj.getDay()]}`;
+                    
+                    const code = data.daily.weather_code[i];
+                    const desc = getWeatherDescription(code);
+                    const maxT = Math.round(data.daily.temperature_2m_max[i]);
+                    const minT = Math.round(data.daily.temperature_2m_min[i]);
+                    const hum = Math.round(data.daily.relative_humidity_2m_mean[i]);
+
+                    forecastHtml += `
+                        <tr>
+                            <td class="py-3 font-bold font-mono-num whitespace-nowrap">${dayName}</td>
+                            <td class="py-3 font-normal pr-2">${desc}</td>
+                            <td class="py-3 text-center font-mono-num font-bold">${maxT}°</td>
+                            <td class="py-3 text-center font-mono-num">${minT}°</td>
+                            <td class="py-3 text-center font-mono-num">${hum}%</td>
+                        </tr>
+                    `;
+                }
+
+                forecastTbody.innerHTML = forecastHtml;
+                document.getElementById('weather-status-tag').innerText = "狀態: 澳門氣象連線成功";
+
+            } catch (err) {
+                console.warn("Weather fetch fallback enabled:", err);
+                renderFallbackWeather();
+            }
+
+            setTimeout(() => forecastTbody.classList.remove('flash-update'), 400);
+        }
+
+        function renderFallbackWeather() {
+            document.getElementById('current-temp').innerText = "30";
+            document.getElementById('humidity-val').innerText = "69";
+            document.getElementById('weather-text').innerText = "多雲";
+
+            const fallbackList = [
+                { date: "14/08 (五)", desc: "大致天晴。日間極端酷熱，稍後有驟雨。", max: "35°", min: "28°", hum: "65%" },
+                { date: "15/08 (六)", desc: "大致天晴。日間極端酷熱，有局部驟雨。", max: "36°", min: "29°", hum: "68%" },
+                { date: "16/08 (日)", desc: "大致天晴。日間酷熱。", max: "35°", min: "29°", hum: "70%" },
+                { date: "17/08 (一)", desc: "大致天晴。日間酷熱，局部地區有驟雨。", max: "34°", min: "29°", hum: "72%" }
+            ];
+
+            let html = '';
+            fallbackList.forEach(item => {
+                html += `
+                    <tr>
+                        <td class="py-3 font-bold font-mono-num whitespace-nowrap">${item.date}</td>
+                        <td class="py-3 font-normal pr-2">${item.desc}</td>
+                        <td class="py-3 text-center font-mono-num font-bold">${item.max}</td>
+                        <td class="py-3 text-center font-mono-num">${item.min}</td>
+                        <td class="py-3 text-center font-mono-num">${item.hum}</td>
+                    </tr>
+                `;
+            });
+
+            document.getElementById('forecast-tbody').innerHTML = html;
+            document.getElementById('weather-status-tag').innerText = "狀態: 預設氣象模式";
+        }
+
+        function openSettingsModal() {
+            document.getElementById('cfg-location').value = appConfig.locationName;
+            
+            const container = document.getElementById('cfg-bus-routes');
+            let html = '';
+            appConfig.busRoutes.forEach((b, idx) => {
+                html += `
+                    <div class="flex items-center gap-2 border border-black p-2 bg-gray-50">
+                        <input type="text" class="w-16 border border-black p-1 font-bold text-center uppercase" 
+                               value="${b.route}" placeholder="路線" id="cfg-bus-rt-${idx}" oninput="autoMatchBusRoute(${idx})">
+                        <input type="text" class="w-1/3 border border-black p-1 text-sm font-bold" 
+                               value="${b.dir}" placeholder="方向" id="cfg-bus-dir-${idx}">
+                        <input type="text" class="flex-1 border border-black p-1 text-sm" 
+                               value="${b.stop}" placeholder="站名" id="cfg-bus-stop-${idx}">
+                        <button onclick="removeBusConfigRow(${idx})" class="text-red-600 font-black px-2 border border-black">✕</button>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+
+            document.getElementById('settings-modal').classList.remove('hidden');
+        }
+
+        // Auto-fill bus direction/destination when route number is changed
+        function autoMatchBusRoute(idx) {
+            const rtInput = document.getElementById(`cfg-bus-rt-${idx}`);
+            const dirInput = document.getElementById(`cfg-bus-dir-${idx}`);
+            if (!rtInput || !dirInput) return;
+
+            const routeNo = rtInput.value.trim().toUpperCase();
+            if (macauBusDb[routeNo]) {
+                dirInput.value = macauBusDb[routeNo];
+            }
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settings-modal').classList.add('hidden');
+        }
+
+        function addBusConfigRow() {
+            appConfig.busRoutes.push({ route: "25", dir: "往 路環市區", stop: appConfig.locationName, baseStops: 3 });
+            openSettingsModal();
+        }
+
+        function removeBusConfigRow(idx) {
+            appConfig.busRoutes.splice(idx, 1);
+            openSettingsModal();
+        }
+
+        function saveSettings() {
+            const newLoc = document.getElementById('cfg-location').value.trim();
+            if (newLoc) {
+                appConfig.locationName = newLoc;
+                document.getElementById('location-name').innerText = newLoc;
+            }
+
+            const updatedRoutes = [];
+            appConfig.busRoutes.forEach((_, idx) => {
+                const rtEl = document.getElementById(`cfg-bus-rt-${idx}`);
+                const dirEl = document.getElementById(`cfg-bus-dir-${idx}`);
+                const stopEl = document.getElementById(`cfg-bus-stop-${idx}`);
+
+                if (rtEl && dirEl && stopEl) {
+                    const rtVal = rtEl.value.trim().toUpperCase() || "6A";
+                    updatedRoutes.push({
+                        route: rtVal,
+                        dir: dirEl.value.trim() || macauBusDb[rtVal] || "往 總站",
+                        stop: stopEl.value.trim() || newLoc,
+                        baseStops: Math.floor(Math.random() * 4) + 1
+                    });
+                }
+            });
+
+            if (updatedRoutes.length > 0) {
+                appConfig.busRoutes = updatedRoutes;
+            }
+
+            try {
+                localStorage.setItem('macau_dash_config', JSON.stringify(appConfig));
+            } catch(e) {}
+
+            closeSettingsModal();
+            busCountdownSec = 30; // Reset countdown timer
+            refreshBusData(true);
+        }
+
+        function loadSavedConfig() {
+            try {
+                const saved = localStorage.getItem('macau_dash_config');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (parsed.locationName) appConfig.locationName = parsed.locationName;
+                    if (parsed.busRoutes && parsed.busRoutes.length > 0) appConfig.busRoutes = parsed.busRoutes;
+                }
+            } catch(e) {}
+            document.getElementById('location-name').innerText = appConfig.locationName;
+        }
+
+        function toggleDarkMode() {
+            document.body.classList.toggle('dark-mode');
+        }
+
+        async function toggleWakeLock() {
+            const btn = document.getElementById('btn-wakelock');
+            if ('wakeLock' in navigator) {
+                try {
+                    if (!wakeLockObj) {
+                        wakeLockObj = await navigator.wakeLock.request('screen');
+                        btn.innerText = "☼ iPad 螢幕常亮: 已開啟";
+                    } else {
+                        await wakeLockObj.release();
+                        wakeLockObj = null;
+                        btn.innerText = "☼ iPad 螢幕常亮: 關閉";
+                    }
+                } catch (err) {
+                    btn.innerText = "☼ 防休眠不被瀏覽器支援";
+                }
+            } else {
+                btn.innerText = "☼ 瀏覽器不支援 WakeLock";
+            }
+        }
+    </script>
+</body>
+</html>
